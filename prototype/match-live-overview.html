@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tusport 赛事速览原型 · 比赛详情-赛况</title>
+<style>
+  :root {
+    --page: #f2f3f5;
+    --card: #fff;
+    --text: #1d1f23;
+    --muted: #8a8f99;
+    --faint: #b4b8bf;
+    --line: #eef0f3;
+    --home: #1736b5;
+    --home-bg: #e4e9fa;
+    --away: #36b257;
+    --away-bg: #e5f5ea;
+    --ai: #4b5cf0;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    min-height: 100vh;
+    background: #0e0f12;
+    color: #ececec;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input { font-family: inherit; }
+  button { cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--ai); outline-offset: 2px; }
+  .layout {
+    display: flex;
+    gap: 36px;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 28px 24px 64px;
+  }
+  .frame-label { color: #9aa0a6; font-size: 14px; margin: 0 0 10px 6px; }
+  .phone {
+    width: 390px;
+    height: 844px;
+    border-radius: 40px;
+    position: relative;
+    overflow: hidden;
+    background: var(--page);
+    box-shadow: 0 0 0 10px #111, 0 40px 90px rgba(0,0,0,.5);
+  }
+  #screen { height: 100%; display: flex; flex-direction: column; color: var(--text); }
+  .scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+  .scroll::-webkit-scrollbar { width: 0; height: 0; }
+
+  .hero { background: #e8e8ea; flex: none; }
+  .status {
+    height: 48px; display: flex; align-items: flex-end; justify-content: space-between;
+    padding: 0 22px 6px; font-size: 16px; font-weight: 650;
+  }
+  .status-icons { display: flex; align-items: center; gap: 6px; }
+  .topbar { height: 40px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px 0 8px; }
+  .topbar .date { font-size: 14px; }
+  .icon-hit { width: 36px; height: 36px; display: grid; place-items: center; background: none; border: 0; padding: 0; color: #222; }
+  .league-bar {
+    margin: 2px 12px 0; height: 30px; border-radius: 4px; background: #d9d9dc;
+    display: flex; align-items: center; gap: 6px; padding: 0 10px; font-size: 12px; color: #444;
+    border: 0; width: calc(100% - 24px); text-align: left;
+  }
+  .league-bar span { flex: 1; }
+  .match { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 8px 8px 0; }
+  .team { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 14px; }
+  .crest {
+    width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+    color: #fff; font-size: 9px; font-weight: 800; letter-spacing: -.03em;
+  }
+  .scoreline { text-align: center; }
+  .scoreline .min { font-size: 13px; color: #444; }
+  .scoreline .min.live::after { content: "′"; }
+  .scoreline .num { display: flex; gap: 72px; font-size: 40px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; margin-top: 2px; }
+  .media { display: flex; justify-content: center; padding: 12px 0 12px; }
+  .media div { display: flex; background: #d4d4d7; border-radius: 16px; overflow: hidden; }
+  .media button { width: 50px; height: 30px; border: 0; background: none; display: grid; place-items: center; color: #888; }
+  .tabs {
+    display: flex; justify-content: space-between; padding: 0 16px; background: #fff;
+    border-bottom: 1px solid var(--line); flex: none;
+  }
+  .tabs button { background: none; border: 0; padding: 12px 0 10px; font-size: 16px; color: #555; position: relative; }
+  .tabs .on { color: #111; font-weight: 700; }
+  .tabs .on::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: #111; border-radius: 1px; }
+
+  .card { margin: 12px 12px 0; background: var(--card); border-radius: 12px; padding: 14px 12px 12px; }
+  .card-h { display: flex; align-items: center; justify-content: space-between; }
+  .card-h h2 { margin: 0; font-size: 16px; font-weight: 700; }
+
+  .filters { display: flex; gap: 4px; }
+  .fchip {
+    height: 24px; border-radius: 12px; border: 0; background: #f1f3f7;
+    display: inline-flex; align-items: center; gap: 3px;
+    font-size: 11px; color: #333; padding: 0 7px 0 5px;
+  }
+  .fchip svg { width: 12px; height: 12px; flex: none; }
+  .fchip.off { background: transparent; color: var(--faint); box-shadow: inset 0 0 0 1px #e6e8ec; }
+  .fchip.off svg { filter: grayscale(1); opacity: .35; }
+
+  .chart { margin-top: 12px; }
+  .ev-row { position: relative; height: 20px; }
+  .ev {
+    position: absolute; top: 2px; width: 16px; height: 16px; transform: translateX(-50%);
+    border: 0; padding: 0; background: none; display: grid; place-items: center;
+  }
+  .ev svg { width: 14px; height: 14px; }
+  .ev.sel { background: rgba(75,92,240,.14); border-radius: 4px; }
+  .plot { position: relative; height: 112px; margin: 4px 0; }
+  .plot svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .ht, .now { position: absolute; top: 0; bottom: 0; width: 0; }
+  .ht { left: 50%; border-left: 1px dashed #b9bec8; }
+  .now { border-left: 1px solid rgba(0,0,0,.35); }
+  .now::before {
+    content: ""; position: absolute; top: -3px; left: -3.5px; width: 6px; height: 6px; border-radius: 50%; background: #e5484d;
+  }
+  .axis { display: flex; justify-content: space-between; font-size: 12px; color: #444; margin-top: 2px; }
+  .legend { display: flex; gap: 14px; font-size: 11px; color: var(--muted); margin-top: 8px; }
+  .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  .tip {
+    margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: #f5f6f8;
+    font-size: 12px; color: #333; display: flex; align-items: center; gap: 6px;
+  }
+  .tip svg { width: 14px; height: 14px; flex: none; }
+  .tip b { font-variant-numeric: tabular-nums; }
+  .tip .side { margin-left: auto; color: var(--muted); }
+
+  .ai { margin-top: 12px; border-radius: 10px; background: linear-gradient(180deg, #f3f4ff, #f8f9ff); padding: 12px; }
+  .ai-h { display: flex; align-items: center; gap: 8px; }
+  .ai-h .t { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 4px; }
+  .ai-h .t svg { width: 14px; height: 14px; }
+  .ai-h .s { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .ai-h .grow { flex: 1; min-width: 0; }
+  .ai-btn {
+    flex: none; height: 32px; padding: 0 14px; border-radius: 16px; border: 0;
+    background: linear-gradient(90deg, #6a5cff, #3d7bff); color: #fff; font-size: 13px; font-weight: 700;
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .ai-btn:disabled { opacity: .7; cursor: default; }
+  .ai-btn svg { width: 13px; height: 13px; }
+  .spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; animation: spin .7s linear infinite; }
+  .spin.dark { border-color: rgba(75,92,240,.25); border-top-color: var(--ai); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .ai-note { flex: none; font-size: 11px; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; }
+  .ai-note.flash { color: var(--ai); font-weight: 600; }
+  .ai-rows { margin-top: 8px; transition: opacity .2s; }
+  .ai-rows.dim { opacity: .45; }
+  .ai-row { display: flex; align-items: center; justify-content: space-between; min-height: 36px; font-size: 13px; }
+  .ai-row + .ai-row { border-top: 1px solid rgba(75,92,240,.08); }
+  .ai-row .k { color: #555; }
+  .ai-row .v { font-weight: 700; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 4px; }
+  .ai-row .v .pct { font-weight: 500; color: #555; }
+  .arw { font-style: normal; font-size: 11px; color: var(--muted); font-weight: 500; }
+  .c-home { color: var(--home); }
+  .c-away { color: var(--away); }
+  .c-draw { color: var(--muted); font-weight: 500; font-size: 12px; }
+  .win-bar { display: flex; height: 4px; border-radius: 2px; overflow: hidden; margin: 0 0 8px; gap: 2px; }
+  .ai-foot { margin: 6px 0 0; font-size: 11px; color: var(--faint); }
+  .ai-err { margin-top: 8px; font-size: 12px; color: #c4553a; }
+
+  .stats h2 { margin: 0 0 6px; font-size: 16px; font-weight: 700; }
+  .stat { padding: 8px 0 4px; }
+  .stat-top { display: flex; justify-content: space-between; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .stat-top span:nth-child(2) { color: #333; }
+  .stat-bars { display: flex; gap: 8px; margin-top: 6px; }
+  .stat-bars div { flex: 1; height: 4px; background: #e2e3e6; border-radius: 2px; overflow: hidden; display: flex; }
+  .stat-bars div:first-child { justify-content: flex-end; }
+  .stat-bars i { display: block; height: 100%; background: #777; border-radius: 2px; }
+  .bottom-pad { height: 32px; }
+
+  .toast {
+    position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%);
+    z-index: 7; max-width: 86%; background: rgba(18,18,18,.9); color: #fff;
+    border-radius: 18px; padding: 10px 14px; font-size: 13px; text-align: center;
+  }
+  .home-indicator {
+    position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%);
+    width: 128px; height: 5px; border-radius: 3px; background: rgba(0,0,0,.3); z-index: 8; pointer-events: none;
+  }
+
+  .notes { width: 340px; padding-top: 28px; }
+  .notes h2 { margin: 0 0 8px; font-size: 20px; font-weight: 700; }
+  .notes h3 { margin: 22px 0 8px; font-size: 14px; color: #fff; }
+  .notes p, .notes li { color: #b7bdc7; font-size: 13px; line-height: 1.65; }
+  .notes ul { margin: 0; padding-left: 18px; }
+  .notes code { color: #e7e1c8; font-size: 12px; }
+  .ghost-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .ghost {
+    height: 34px; padding: 0 12px; border-radius: 8px;
+    border: 1px solid rgba(255,255,255,.14); background: #1b1e25; color: #eee; font-size: 13px;
+  }
+  .chk { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 13px; color: #ddd; }
+  #sideStatus { color: #c8ef4a; font-size: 13px; margin: 8px 0 0; }
+  @media (max-width: 860px) {
+    .layout { flex-direction: column; align-items: center; }
+    .notes { width: min(390px, 100%); padding-top: 8px; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <div class="artboard">
+    <div class="frame-label">比赛详情-赛况</div>
+    <div class="phone">
+      <div id="screen"></div>
+      <div class="home-indicator"></div>
+    </div>
+  </div>
+  <aside class="notes">
+    <h2>赛事速览原型</h2>
+    <p>赛况 Tab 最上面新增「赛事速览」：攻势曲线 + 双方事件、事件筛选、AI 快速预测。技术统计及以下保持现状。</p>
+    <p id="sideStatus"></p>
+    <h3>模拟比赛</h3>
+    <div class="ghost-row">
+      <button type="button" class="ghost" data-sim="goal-home">主队进球</button>
+      <button type="button" class="ghost" data-sim="goal-away">客队进球</button>
+      <button type="button" class="ghost" data-sim="corner-home">主队角球</button>
+      <button type="button" class="ghost" data-sim="corner-away">客队角球</button>
+      <button type="button" class="ghost" data-sim="yellow-away">客队黄牌</button>
+      <button type="button" class="ghost" data-sim="sub-home">主队换人</button>
+      <button type="button" class="ghost" data-sim="tick">推进 5 分钟</button>
+      <button type="button" class="ghost" data-sim="end">完场</button>
+      <button type="button" class="ghost" data-sim="reset">重置</button>
+    </div>
+    <label class="chk"><input type="checkbox" id="chk-fail"> 下一次 AI 预测请求失败</label>
+    <h3>怎么点</h3>
+    <ul>
+      <li>四个筛选默认全开，点一下隐藏对应事件，再点恢复。只影响速览图上的图标，曲线不变。</li>
+      <li>点图上的事件图标，下方显示分钟、球员和事件。</li>
+      <li>AI 预测默认不显示结果。点「AI预测」后出结果。</li>
+      <li>有结果后，用左边按钮模拟进球，预测会自动更新；角球、黄牌、换人、推进时间都不触发更新。</li>
+      <li>完场后预测停止更新，没点过 AI 预测的话入口隐藏。</li>
+    </ul>
+    <h3>文档</h3>
+    <p><code>docs/赛事速览产品说明.md</code></p>
+  </aside>
+</div>
+<script>
+const HOME = { name: "Assgmeaa", short: "QFA", color: "#8a1538" };
+const AWAY = { name: "Fjisooop", short: "KNVB", color: "#f36c21" };
+const START_MINUTE = 66;
+const AI_DELAY = 1200;
+const AI_UPDATE_DELAY = 800;
+
+const INITIAL_EVENTS = [
+  { min: 3, team: "away", type: "corner", player: "范德林" },
+  { min: 7, team: "home", type: "corner", player: "阿菲夫" },
+  { min: 12, team: "away", type: "sub", player: "德容 ↔ 克拉森（伤）" },
+  { min: 14, team: "home", type: "yellow", player: "哈桑" },
+  { min: 19, team: "home", type: "corner", player: "阿菲夫" },
+  { min: 25, team: "away", type: "goal", player: "加克波" },
+  { min: 31, team: "home", type: "goal", player: "阿里" },
+  { min: 33, team: "home", type: "corner", player: "海多斯" },
+  { min: 36, team: "away", type: "yellow", player: "阿克" },
+  { min: 41, team: "away", type: "red", player: "德弗赖" },
+  { min: 44, team: "home", type: "yellow", player: "布阿莱姆" },
+  { min: 47, team: "away", type: "yellow", player: "邓弗里斯" },
+  { min: 49, team: "home", type: "corner", player: "阿菲夫" },
+  { min: 52, team: "away", type: "corner", player: "西蒙斯" },
+  { min: 55, team: "home", type: "goal", player: "阿菲夫" },
+  { min: 57, team: "away", type: "sub", player: "韦霍斯特 ↔ 德佩" },
+  { min: 60, team: "home", type: "sub", player: "穆恩塔里 ↔ 阿里" },
+  { min: 63, team: "away", type: "yellow", player: "布林德" }
+];
+
+const FILTERS = [
+  { id: "goal", label: "进球", types: ["goal"] },
+  { id: "corner", label: "角球", types: ["corner"] },
+  { id: "card", label: "红黄牌", types: ["yellow", "red"] },
+  { id: "sub", label: "换人", types: ["sub"] }
+];
+const TYPE_NAME = { goal: "进球", corner: "角球", yellow: "黄牌", red: "红牌", sub: "换人" };
+
+const ICON = {
+  goal: `<svg viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6.2" fill="#fff" stroke="#222" stroke-width="1.2"/><path d="M7 4.3l2.4 1.7-.9 2.8h-3l-.9-2.8z" fill="#222"/><path d="M7 4.3V1.2M9.4 6l2.9-1M8.5 8.8l1.8 2.5M5.5 8.8l-1.8 2.5M4.6 6L1.7 5" stroke="#222" stroke-width=".9"/></svg>`,
+  corner: `<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3.2 1.5v11" stroke="#333" stroke-width="1.3"/><path d="M3.8 1.8h7.4L9 4.3l2.2 2.5H3.8z" fill="#e5484d"/><path d="M1.2 12.6h6" stroke="#333" stroke-width="1.2"/></svg>`,
+  yellow: `<svg viewBox="0 0 14 14" aria-hidden="true"><rect x="3.5" y="1.5" width="7" height="11" rx="1.2" fill="#f5c400"/></svg>`,
+  red: `<svg viewBox="0 0 14 14" aria-hidden="true"><rect x="3.5" y="1.5" width="7" height="11" rx="1.2" fill="#e5484d"/></svg>`,
+  card: `<svg viewBox="0 0 14 14" aria-hidden="true"><rect x="1.8" y="2.5" width="6.5" height="10" rx="1.1" fill="#f5c400"/><rect x="5.8" y="1.2" width="6.5" height="10" rx="1.1" fill="#e5484d"/></svg>`,
+  sub: `<svg viewBox="0 0 14 14" fill="none" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.4 6.2a4.6 4.6 0 0 1 8.2-2.6" stroke="#2fb35a"/><path d="M11 1.2v2.7H8.3" stroke="#2fb35a"/><path d="M11.6 7.8a4.6 4.6 0 0 1-8.2 2.6" stroke="#e5484d"/><path d="M3 12.8v-2.7h2.7" stroke="#e5484d"/></svg>`,
+  spark: `<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 .8l1.4 4.1 4.1 1.4-4.1 1.4L7 11.8 5.6 7.7 1.5 6.3l4.1-1.4z" fill="currentColor"/><path d="M11.6 9.6l.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5 1.4-.5z" fill="currentColor"/></svg>`
+};
+
+function mulberry32(seed) {
+  return function () {
+    seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+let rand = mulberry32(20240902);
+let smooth = 0;
+
+function nextMomentum() {
+  const raw = (rand() * 2 - 1) * 1.2 + 0.08;
+  smooth = smooth * 0.45 + raw * 0.55;
+  const v = Math.sign(smooth) * Math.pow(Math.min(1, Math.abs(smooth)), 0.8);
+  return Math.max(-1, Math.min(1, v));
+}
+
+function freshState() {
+  rand = mulberry32(20240902);
+  smooth = 0;
+  const momentum = [];
+  for (let m = 0; m <= START_MINUTE; m += 1) momentum.push(nextMomentum());
+  const events = INITIAL_EVENTS.map((ev, i) => Object.assign({ id: `e${i}` }, ev));
+  events.filter((ev) => ev.type === "goal").forEach((ev) => spike(momentum, ev.min, ev.team));
+  return {
+    minute: START_MINUTE,
+    ended: false,
+    events,
+    momentum,
+    filters: { goal: true, corner: true, card: true, sub: true },
+    tip: null,
+    ai: { status: "idle", result: null, prev: null, basis: "", flash: false },
+    failNext: false,
+    toast: ""
+  };
+}
+
+function spike(momentum, min, team) {
+  const sign = team === "home" ? 1 : -1;
+  [[min - 1, 0.65], [min, 0.95]].forEach(([m, v]) => {
+    if (m >= 0 && m < momentum.length) momentum[m] = sign * v;
+  });
+}
+
+let state = freshState();
+let scrollTop = 0;
+let toastTimer = 0;
+let aiTimer = 0;
+let flashTimer = 0;
+
+function score() {
+  return {
+    home: state.events.filter((ev) => ev.type === "goal" && ev.team === "home").length,
+    away: state.events.filter((ev) => ev.type === "goal" && ev.team === "away").length
+  };
+}
+function countOf(type, team) {
+  return state.events.filter((ev) => ev.type === type && ev.team === team).length;
+}
+function minuteLabel(min) {
+  return min > 90 ? `90+${min - 90}′` : `${min}′`;
+}
+function filterOf(type) {
+  return FILTERS.find((f) => f.types.includes(type)).id;
+}
+
+function poisson(k, lambda) {
+  let p = Math.exp(-lambda);
+  for (let i = 1; i <= k; i += 1) p *= lambda / i;
+  return p;
+}
+function recentMomentum() {
+  const tail = state.momentum.slice(-10);
+  return tail.reduce((a, b) => a + b, 0) / (tail.length || 1);
+}
+function split2(a, b) {
+  const home = Math.round(a / (a + b) * 100);
+  return { home, away: 100 - home };
+}
+function split3(parts) {
+  const total = parts.reduce((a, b) => a + b, 0);
+  const raw = parts.map((p) => p / total * 100);
+  const out = raw.map(Math.floor);
+  let left = 100 - out.reduce((a, b) => a + b, 0);
+  raw.map((v, i) => [v - Math.floor(v), i]).sort((x, y) => y[0] - x[0]).forEach(([, i]) => {
+    if (left > 0) { out[i] += 1; left -= 1; }
+  });
+  return out;
+}
+
+function predict() {
+  const remaining = Math.max(1, 94 - state.minute);
+  const s = score();
+  const mom = recentMomentum();
+  let fh = Math.exp(0.6 * mom);
+  let fa = Math.exp(-0.6 * mom);
+  if (s.home < s.away) { fh *= 1.15; fa *= 0.92; }
+  if (s.away < s.home) { fa *= 1.15; fh *= 0.92; }
+  fh *= Math.pow(0.75, countOf("red", "home"));
+  fa *= Math.pow(0.75, countOf("red", "away"));
+  const lh = 1.45 / 90 * remaining * fh;
+  const la = 1.15 / 90 * remaining * fa;
+  let win = 0, draw = 0, lose = 0;
+  for (let i = 0; i <= 10; i += 1) {
+    for (let j = 0; j <= 10; j += 1) {
+      const p = poisson(i, lh) * poisson(j, la);
+      const h = s.home + i, a = s.away + j;
+      if (h > a) win += p; else if (h === a) draw += p; else lose += p;
+    }
+  }
+  const ch = (countOf("corner", "home") + 1.5) * Math.exp(0.4 * mom);
+  const ca = (countOf("corner", "away") + 1.5) * Math.exp(-0.4 * mom);
+  const [w, d, l] = split3([win, draw, lose]);
+  return {
+    goal: split2(lh, la),
+    corner: split2(ch, ca),
+    win: { home: w, draw: d, away: l }
+  };
+}
+
+function statusBar() {
+  return `<div class="status"><span>09:41</span><span class="status-icons" aria-hidden="true">
+    <svg width="17" height="12" viewBox="0 0 17 12" fill="#111"><rect x="0" y="7" width="3" height="5" rx="0.5"/><rect x="4.5" y="5" width="3" height="7" rx="0.5"/><rect x="9" y="2.5" width="3" height="9.5" rx="0.5"/><rect x="13.5" y="0" width="3" height="12" rx="0.5"/></svg>
+    <svg width="15" height="12" viewBox="0 0 15 12" fill="none" stroke="#111" stroke-width="1.4"><path d="M1 4.5c3.5-3.2 9.5-3.2 13 0"/><path d="M3.2 7c2.4-2 6.2-2 8.6 0"/><path d="M5.6 9.4c1.2-.9 2.6-.9 3.8 0"/></svg>
+    <svg width="25" height="12" viewBox="0 0 25 12"><rect x="0.6" y="0.6" width="21" height="10.8" rx="2.2" stroke="#111" stroke-opacity=".85" fill="none"/><rect x="2" y="2" width="16" height="8" rx="1" fill="#111"/><rect x="22.2" y="3.6" width="1.6" height="4.8" rx="0.6" fill="#111" fill-opacity=".85"/></svg>
+  </span></div>`;
+}
+
+function crest(team) {
+  return `<span class="crest" style="background:${team.color}">${team.short}</span>`;
+}
+
+function hero() {
+  const s = score();
+  const minute = state.ended ? `<span class="min">完场</span>` : `<span class="min live">${state.minute > 90 ? `90+${state.minute - 90}` : state.minute}</span>`;
+  return `<div class="hero">
+    ${statusBar()}
+    <div class="topbar">
+      <button type="button" class="icon-hit" data-action="noop" data-toast="返回上一页，原型停在赛况" aria-label="返回"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 11H3M9 4l-7 7 7 7"/></svg></button>
+      <span class="date">星期一&nbsp; 02/09/2024&nbsp; 12:30</span>
+      <button type="button" class="icon-hit" data-action="noop" data-toast="沿用现有分享" aria-label="分享"><svg width="18" height="18" viewBox="0 0 18 18" fill="#bbb"><path d="M10 3l7 6-7 6v-3.6C5.5 11.4 2.8 13 1 16c.6-5 3.4-8.6 9-9.4z"/></svg></button>
+    </div>
+    <button type="button" class="league-bar" data-action="noop" data-toast="沿用现有联赛入口"><svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="6" fill="#3d195b"/></svg><span>英格兰超级联赛</span>›</button>
+    <div class="match">
+      <div class="team">${crest(HOME)}<span>${HOME.name}</span></div>
+      <div class="scoreline">${minute}<div class="num"><span>${s.home}</span><span>${s.away}</span></div></div>
+      <div class="team">${crest(AWAY)}<span>${AWAY.name}</span></div>
+    </div>
+    <div class="media"><div>
+      <button type="button" data-action="noop" data-toast="沿用现有动画直播" aria-label="动画直播"><svg width="18" height="16" viewBox="0 0 18 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1" y="1.5" width="16" height="13" rx="1.5"/><path d="M9 1.5v13"/><circle cx="9" cy="8" r="2.4"/></svg></button>
+      <button type="button" data-action="noop" data-toast="沿用现有视频直播" aria-label="视频直播"><svg width="18" height="16" viewBox="0 0 18 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1" y="3" width="16" height="12" rx="2"/><path d="M6 1l3 2 3-2"/><path d="M7.5 7v5l4-2.5z" fill="currentColor"/></svg></button>
+    </div></div>
+  </div>
+  <nav class="tabs">
+    <button type="button" class="on">赛况</button>
+    ${["聊天", "AI对话", "AI预测", "赔率", "数据"].map((t) => `<button type="button" data-action="noop" data-toast="原型只演示赛况">${t}</button>`).join("")}
+  </nav>`;
+}
+
+function filterChips() {
+  return `<div class="filters" role="group" aria-label="事件筛选">${FILTERS.map((f) => {
+    const on = state.filters[f.id];
+    return `<button type="button" class="fchip ${on ? "" : "off"}" data-action="filter" data-id="${f.id}" aria-pressed="${on}">${ICON[f.id === "card" ? "card" : f.id]}${f.label}</button>`;
+  }).join("")}</div>`;
+}
+
+function eventRow(team) {
+  const visible = state.events
+    .filter((ev) => ev.team === team && state.filters[filterOf(ev.type)])
+    .sort((a, b) => a.min - b.min);
+  let lastPct = -10;
+  return `<div class="ev-row">${visible.map((ev) => {
+    let pct = Math.min(ev.min, 90) / 90 * 100;
+    if (pct - lastPct < 4.2) pct = lastPct + 4.2;
+    pct = Math.min(pct, 98);
+    lastPct = pct;
+    return `<button type="button" class="ev ${state.tip === ev.id ? "sel" : ""}" style="left:${pct}%" data-action="tip" data-id="${ev.id}" aria-label="${minuteLabel(ev.min)} ${TYPE_NAME[ev.type]}">${ICON[ev.type]}</button>`;
+  }).join("")}</div>`;
+}
+
+function momentumSvg() {
+  const W = 360, H = 112, mid = H / 2, amp = mid - 4;
+  const pts = state.momentum.map((v, m) => [Math.min(m, 90) / 90 * W, v]);
+  const last = pts.length ? pts[pts.length - 1][0] : 0;
+  const area = (sign) => {
+    const line = pts.map(([x, v]) => `L${x.toFixed(1)},${(mid - sign * Math.max(0, sign * v) * amp).toFixed(1)}`).join("");
+    return `M0,${mid}${line}L${last.toFixed(1)},${mid}Z`;
+  };
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+    <rect x="0" y="0" width="${W}" height="${mid}" fill="var(--home-bg)"/>
+    <rect x="0" y="${mid}" width="${W}" height="${mid}" fill="var(--away-bg)"/>
+    <path d="${area(1)}" fill="var(--home)"/>
+    <path d="${area(-1)}" fill="var(--away)"/>
+  </svg>`;
+}
+
+function tipHtml() {
+  const ev = state.events.find((e) => e.id === state.tip);
+  if (!ev || !state.filters[filterOf(ev.type)]) return "";
+  const team = ev.team === "home" ? HOME : AWAY;
+  return `<div class="tip">${ICON[ev.type]}<b>${minuteLabel(ev.min)}</b><span>${TYPE_NAME[ev.type]} · ${ev.player}</span><span class="side">${team.name}</span></div>`;
+}
+
+function overviewCard() {
+  const nowPct = Math.min(state.minute, 90) / 90 * 100;
+  return `<section class="card" id="overview">
+    <div class="card-h"><h2>赛事速览</h2>${filterChips()}</div>
+    <div class="chart">
+      ${eventRow("home")}
+      <div class="plot">${momentumSvg()}<div class="ht"></div>${state.ended ? "" : `<div class="now" style="left:${nowPct}%"></div>`}</div>
+      ${eventRow("away")}
+      <div class="axis"><span>0′</span><span>45′</span><span>90′</span></div>
+    </div>
+    <div class="legend"><span><i style="background:var(--home)"></i>${HOME.name} 攻势</span><span><i style="background:var(--away)"></i>${AWAY.name} 攻势</span></div>
+    ${tipHtml()}
+    ${aiModule()}
+  </section>`;
+}
+
+function arrow(now, prev) {
+  if (prev == null || Math.abs(now - prev) < 1) return "";
+  return `<i class="arw">${now > prev ? "↑" : "↓"}</i>`;
+}
+
+function sideValue(now, prev) {
+  const side = now.home >= now.away ? "home" : "away";
+  const label = side === "home" ? "主队" : "客队";
+  return `<span class="v"><span class="c-${side}">${label}</span><span class="pct">（${now[side]}%）</span>${arrow(now[side], prev && prev[side])}</span>`;
+}
+
+function aiModule() {
+  const ai = state.ai;
+  if (state.ended && !ai.result) return "";
+  const head = (right) => `<div class="ai-h"><div class="grow"><div class="t" style="color:var(--ai)">${ICON.spark}<span style="color:var(--text)">AI 快速预测</span></div>${ai.result ? "" : `<div class="s">下一个进球 · 下一个角球 · 实时胜率</div>`}</div>${right}</div>`;
+
+  if (ai.status === "idle" || ai.status === "loading" || (ai.status === "error" && !ai.result)) {
+    const loading = ai.status === "loading";
+    const btn = `<button type="button" class="ai-btn" data-action="ai" ${loading ? "disabled" : ""}>${loading ? `<span class="spin"></span>分析中` : `${ICON.spark}${ai.status === "error" ? "重试" : "AI预测"}`}</button>`;
+    const err = ai.status === "error" ? `<div class="ai-err">暂时无法预测，请稍后重试</div>` : "";
+    return `<div class="ai">${head(btn)}${err}</div>`;
+  }
+
+  const r = ai.result, p = ai.prev;
+  let note;
+  if (ai.status === "updating") note = `<span class="ai-note"><span class="spin dark"></span>进球了，更新中</span>`;
+  else if (state.ended) note = `<span class="ai-note">完场 · 已停止更新</span>`;
+  else if (ai.flash) note = `<span class="ai-note flash">${ai.basis} 进球后已更新</span>`;
+  else note = `<span class="ai-note">基于 ${ai.basis} 数据</span>`;
+  const err = ai.status === "error" ? `<div class="ai-err">更新失败，显示的是上一次结果。下一次进球后会再试</div>` : "";
+  const ended = state.ended;
+  return `<div class="ai">
+    ${head(note)}
+    <div class="ai-rows ${ai.status === "updating" ? "dim" : ""}">
+      <div class="ai-row"><span class="k">下一个进球</span>${ended ? `<span class="v pct">—</span>` : sideValue(r.goal, p && p.goal)}</div>
+      <div class="ai-row"><span class="k">下一个角球</span>${ended ? `<span class="v pct">—</span>` : sideValue(r.corner, p && p.corner)}</div>
+      <div class="ai-row"><span class="k">实时胜率</span><span class="v"><span class="c-home">${r.win.home}%</span>${arrow(r.win.home, p && p.win.home)}<span class="pct">vs</span><span class="c-away">${r.win.away}%</span>${arrow(r.win.away, p && p.win.away)}<span class="c-draw">（平 ${r.win.draw}%）</span></span></div>
+      <div class="win-bar"><i style="flex:${r.win.home};background:var(--home)"></i><i style="flex:${r.win.draw};background:#cfd3da"></i><i style="flex:${r.win.away};background:var(--away)"></i></div>
+    </div>
+    ${err}
+    <p class="ai-foot">有进球时自动更新 · AI 预测仅供参考</p>
+  </div>`;
+}
+
+function statsCard() {
+  const rows = [
+    ["角球次数", countOf("corner", "home"), countOf("corner", "away")],
+    ["黄牌", countOf("yellow", "home"), countOf("yellow", "away")],
+    ["红牌", countOf("red", "home"), countOf("red", "away")],
+    ["射门次数", 14, 9],
+    ["射正次数", 6, 3],
+    ["射门不中", 8, 6],
+    ["控球率", "58%", "42%"]
+  ];
+  return `<section class="card stats"><h2>技术统计</h2>${rows.map(([name, h, a]) => {
+    const hv = parseFloat(h), av = parseFloat(a);
+    const total = hv + av || 1;
+    return `<div class="stat"><div class="stat-top"><span>${h}</span><span>${name}</span><span>${a}</span></div>
+      <div class="stat-bars"><div><i style="width:${hv / total * 100}%"></i></div><div><i style="width:${av / total * 100}%"></i></div></div></div>`;
+  }).join("")}</section>`;
+}
+
+function render() {
+  const scroller = document.querySelector(".scroll");
+  if (scroller) scrollTop = scroller.scrollTop;
+  const toast = state.toast ? `<div class="toast" role="status">${state.toast}</div>` : "";
+  document.getElementById("screen").innerHTML = `${hero()}<div class="scroll">${overviewCard()}${statsCard()}<div class="bottom-pad"></div></div>${toast}`;
+  const next = document.querySelector(".scroll");
+  if (next) next.scrollTop = scrollTop;
+  const s = score();
+  const aiText = { idle: "未请求", loading: "请求中", ready: "已出结果", updating: "更新中", error: "失败" }[state.ai.status];
+  document.getElementById("sideStatus").textContent = `${state.ended ? "完场" : minuteLabel(state.minute)} · ${s.home}:${s.away} · AI ${aiText}`;
+}
+
+function showToast(message) {
+  state.toast = message;
+  render();
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { state.toast = ""; render(); }, 1800);
+}
+
+function runAi(isUpdate) {
+  clearTimeout(aiTimer);
+  const fail = state.failNext;
+  aiTimer = setTimeout(() => {
+    if (fail) {
+      state.failNext = false;
+      document.getElementById("chk-fail").checked = false;
+      state.ai.status = "error";
+      render();
+      return;
+    }
+    state.ai.prev = isUpdate ? state.ai.result : null;
+    state.ai.result = predict();
+    state.ai.basis = minuteLabel(state.minute);
+    state.ai.status = "ready";
+    state.ai.flash = isUpdate;
+    render();
+    if (isUpdate) {
+      clearTimeout(flashTimer);
+      flashTimer = setTimeout(() => { state.ai.flash = false; render(); }, 3000);
+    }
+  }, isUpdate ? AI_UPDATE_DELAY : AI_DELAY);
+}
+
+function addEvent(type, team) {
+  if (state.ended) { showToast("比赛已结束"); return; }
+  const names = { home: ["阿菲夫", "阿里", "海多斯", "穆恩塔里"], away: ["加克波", "西蒙斯", "德佩", "邓弗里斯"] };
+  const player = type === "sub"
+    ? (team === "home" ? "阿尔德 ↔ 哈桑" : "范德贝克 ↔ 布林德")
+    : names[team][Math.floor(rand() * 4)];
+  const ev = { id: `e${Date.now()}`, min: state.minute, team, type, player };
+  state.events.push(ev);
+  if (type === "goal") {
+    spike(state.momentum, state.minute, team);
+    if (state.ai.result) {
+      state.ai.status = "updating";
+      state.ai.flash = false;
+      runAi(true);
+    }
+  }
+  render();
+}
+
+function tick() {
+  if (state.ended) { showToast("比赛已结束"); return; }
+  if (state.minute >= 94) { showToast("已到补时末段，点「完场」"); return; }
+  const step = Math.min(5, 94 - state.minute);
+  for (let i = 0; i < step; i += 1) state.momentum.push(nextMomentum());
+  state.minute += step;
+  render();
+}
+
+function endMatch() {
+  if (state.ended) return;
+  state.ended = true;
+  clearTimeout(aiTimer);
+  if (state.ai.status === "loading" || state.ai.status === "updating") {
+    state.ai.status = state.ai.result ? "ready" : "idle";
+  }
+  if (state.ai.result) {
+    const s = score();
+    state.ai.prev = state.ai.result;
+    state.ai.result = Object.assign({}, state.ai.result, {
+      win: s.home > s.away ? { home: 100, draw: 0, away: 0 } : s.home < s.away ? { home: 0, draw: 0, away: 100 } : { home: 0, draw: 100, away: 0 }
+    });
+  }
+  render();
+}
+
+document.getElementById("screen").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-action]");
+  if (!button) return;
+  const action = button.dataset.action;
+  if (action === "noop") showToast(button.dataset.toast || "");
+  else if (action === "filter") {
+    const id = button.dataset.id;
+    state.filters[id] = !state.filters[id];
+    render();
+  } else if (action === "tip") {
+    state.tip = state.tip === button.dataset.id ? null : button.dataset.id;
+    render();
+  } else if (action === "ai") {
+    if (state.ai.status === "loading") return;
+    state.ai.status = "loading";
+    render();
+    runAi(false);
+  }
+});
+
+document.querySelectorAll("[data-sim]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const sim = btn.dataset.sim;
+    if (sim === "tick") tick();
+    else if (sim === "end") endMatch();
+    else if (sim === "reset") {
+      clearTimeout(aiTimer); clearTimeout(flashTimer);
+      const failNext = state.failNext;
+      state = freshState();
+      state.failNext = failNext;
+      scrollTop = 0;
+      render();
+    } else {
+      const [type, team] = sim.split("-");
+      addEvent(type, team);
+    }
+  });
+});
+document.getElementById("chk-fail").addEventListener("change", (event) => { state.failNext = event.target.checked; });
+
+render();
+</script>
+</body>
+</html>
